@@ -144,7 +144,7 @@ public enum BallCurse {
                 if (!Dungeon.level.solid[s.pos + i]) Splash.at(s.pos + i, 0x000000, 5);
             }
             for (Char ch : s.everyone()) {
-                StrongAcid.on(ch, round(5 * s.power));
+                StrongAcid.on(ch, Math.max(1, round(5 * s.power)));
             }
         }
 
