@@ -104,6 +104,8 @@ public final class DungeonLight {
             picture = new Target(false), raisedPicture = new Target(false);
     /** Fire, spells and all else that shines, and the soft light around it, four times smaller. */
     private final Target shine = new Target(true), small = new Target(true), across = new Target(true);
+    /** The color that lit ground gives to what is next to it, just as small. */
+    private final Target bounce = new Target(true);
     private Target glow = new Target(true), lastGlow = new Target(true);
     private boolean glows, glowing;
     private float glowTime;
@@ -251,7 +253,7 @@ public final class DungeonLight {
     public void destroy() {
         ready = false;
         if (current == this) current = null;
-        for (Target target : new Target[]{mask, light, layers, picture, raisedPicture, shine, small, across, glow, lastGlow}) target.dispose();
+        for (Target target : new Target[]{mask, light, layers, picture, raisedPicture, shine, small, across, glow, lastGlow, bounce}) target.dispose();
         air.dispose();
         turning.dispose();
         lamps.destroy();
@@ -525,6 +527,7 @@ public final class DungeonLight {
         drawShadows(characters);
         mix();
         drawLayers(ground, raised);
+        if (slow == 0) bounce();
         develop(steps);
         Target.stop();
         Gdx.gl.glClearColor(0, 0, 0, 1);
@@ -688,6 +691,20 @@ public final class DungeonLight {
         drawing = false;
     }
 
+    /** Collects the color of the lit ground. */
+    private void bounce() {
+        int width = (view.width + GLOW - 1) / GLOW, height = (view.height + GLOW - 1) / GLOW;
+        bounce.start(width, height);
+        Blending.disable();
+        layers.bind(0);
+        light.bind(1);
+        BounceScript script = (BounceScript) lit(BounceScript.class);
+        script.uLayers.value1i(0);
+        script.uLight.value1i(1);
+        script.uPixel.value4f(1f / layers.width(), 1f / layers.height(), 1f / light.width(), 1f / light.height());
+        quad(script, -1, -1, 1, 1, 1, 1);
+    }
+
     /** Puts the light on both. */
     private void develop(float steps) {
         picture.start(view.width, view.height);
@@ -696,6 +713,7 @@ public final class DungeonLight {
         light.bind(1);
         kindsTexture.bind(2);
         noise.bind(3);
+        if (slow == 0) bounce.bind(4);
         DevelopScript ground = (DevelopScript) lit(DevelopScript.class);
         ground.uLayers.value1i(0);
         ground.uLight.value1i(1);
@@ -713,6 +731,8 @@ public final class DungeonLight {
         color(ground.uAlgae, region.algae, 1);
         ground.uPast.value3f(region.least(0) * RegionLight.PAST, region.least(1) * RegionLight.PAST, region.least(2) * RegionLight.PAST);
         ground.uReal.value1f(slow == 0 ? 1 : 0);
+        ground.uBounce.value1i(4);
+        if (slow == 0) ground.uSmall.value2f(1f / GLOW / bounce.width(), 1f / GLOW / bounce.height());
         ground.uWhat.value4f(misty ? 1 : 0, region.lava ? 1 : 0, region.cracks ? above : 0, 0);
         ground.uGold.value1f(region.gold ? GOLD * strength : 0);
         quad(ground, -1, -1, 1, 1, view.width, view.height);
