@@ -5,7 +5,7 @@ workflows:
     max_build_duration: 60
     environment:
       java: 17
-      xcode: latest
+      xcode: 16.4
     cache:
       cache_paths:
         - $HOME/.gradle/caches
@@ -65,9 +65,16 @@ workflows:
 
           echo "=== Info.plist files ==="
           find ios -name "Info.plist*" -exec sh -c 'echo "--- $1 ---"; cat "$1"' _ {} \;
-
+          
       - name: Build unsigned IPA
         script: |
+          echo "=== Xcode diagnostics ==="
+          xcode-select -p
+          xcodebuild -version
+          xcrun -f ibtool || true
+          xcrun -f actool || true
+          xcrun --sdk iphoneos --show-sdk-path || true
+
           chmod +x gradlew
           ./gradlew :ios:createIPA \
             -Probovm.iosSkipSigning=true \
