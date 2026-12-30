@@ -377,7 +377,8 @@ def main():
         later()
         press("no-cards-left", spots, computer, seconds=10, act=search)
         # the game drew everything anew when it came back: the question what to do now has to be there still
-        if not question_open("no-cards-question"):
+        # an emulator's screen can hang for some seconds after AnkiDroid closed, and shows an old picture then
+        if not any(question_open("no-cards-question") or time.sleep(3) for _ in range(8)):
             print("no-cards-left: WRONG, the question what to do now is gone", flush=True)
             failures.append("no-cards-question")
         shell("input keyevent 4")  # closes it
