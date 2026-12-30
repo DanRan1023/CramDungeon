@@ -9,10 +9,20 @@ It installs over earlier test builds and keeps your saved games.
 
 ### What's new
 
-- **Two new heroes**, the Oni and the Kitsune, in every language and also playable without cards.
-- **Updates:** the game tells you when there's a new version and downloads it if you want.
-- Anki also syncs as soon as your deck is finished. On a computer, install the new `cram_dungeon.ankiaddon` in Anki for that.
-- Cards can be answered with the keyboard: space, 1, 2, 3, 4.
-- The Kitsune's flies always come when she's hit as a swarm of flies, and other summoned friends and monsters no longer fail to appear in tight places.
-- The Oni's curses do nothing to antimagic champions. Her ball still hits them.
-- No more cards for sneaking. Picking up the same unidentified item again no longer gives a second try.
+**Oni**
+- **The Spreader is weaker:** her curses lose 40% of their strength with each jump, so 60% is left after the first and 36% after the second. Before, one throw could kill a whole group.
+- **Her own curses hurt her fully:** if she stands too close, Explosive, Corrosion, Stench and Anti-entropy hit her as hard as everyone else.
+- The message about smelling cursed things no longer shows stray underscores.
+
+**Kitsune**
+- **Faster:** the thief, bandit, monks and ripper demon attack 50% faster. The bat moves 50% faster.
+- **Tougher:** the DM-200, DM-201 and golem take 50% less damage, and the prison guard takes 20% less. 70% of attacks go through the wraith (was 60%).
+- **Stronger:** brutes get stronger below half health (was a third). The evil eye now flies, and its beam is twice as strong as her weapon (was 1.5 times). Shaman curses are 75% as strong as her weapon (was half).
+- **More free shots:** the DM-100, shamans, warlock and crystal wisp get 3 free shots each time she changes (was 1).
+- **New abilities:** elementals can shoot from afar, also 3 times for free. The succubus can blink to any spot she can see. The spinner's hits can poison. The bandit's steal also poisons and cripples.
+- **Summons:** they all have a fox tail now, so you can tell them from real monsters. The skeleton has 20 health (was 12) and the ghoul bro has 45 (was 22).
+
+**Other changes**
+- **Android:** the "Deck finished!" menu no longer disappears when Anki syncs by itself.
+- **Time bubble and hourglass:** grass, water, torches and light now stand still while time is frozen.
+- Traps and other bright things on the floor no longer show up as odd spots on nearby pillars.
