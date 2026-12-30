@@ -10,12 +10,62 @@ workflows:
       cache_paths:
         - $HOME/.gradle/caches
     scripts:
-      - name: Check Bundle ID (protect TestFlight save)
+      - name: Inspect iOS files & fix RoboVM mainClass
         script: |
-          echo "=== robovm.properties ==="
-          cat ios/robovm.properties || true
-          echo "=== Info.plist.xml ==="
-          grep -n -A1 -E "CFBundleIdentifier|CFBundleDisplayName|CFBundleName" ios/Info.plist.xml || true
+          echo "=== iOS directory layout ==="
+          find ios -maxdepth 6 -not -path '*/build/*' | sort
+
+          echo "=== ios/build.gradle ==="
+          cat ios/build.gradle
+
+          LAUNCHER=$(find ios -name "IOSLauncher.java" | head -n 1)
+          if [ -z "$LAUNCHER" ]; then
+            echo "ERROR: IOSLauncher.java not found!"
+            exit 1
+          fi
+          REAL_PKG=$(grep -E '^package ' "$LAUNCHER" | head -n 1 | sed -E 's/^package[[:space:]]+([^;]+);.*/\1/' | tr -d '\r\n ')
+          REAL_MAIN="${REAL_PKG}.IOSLauncher"
+          echo "=== Detected real main class: $REAL_MAIN (from $LAUNCHER) ==="
+
+          export REAL_MAIN
+          python3 - <<'EOF'
+          import os, re, glob
+
+          real_main = os.environ["REAL_MAIN"]
+          candidates = (
+              ["ios/build.gradle"]
+              + glob.glob("ios/**/robovm.properties", recursive=True)
+              + glob.glob("ios/**/robovm.xml", recursive=True)
+          )
+          seen = set()
+          for path in candidates:
+              if path in seen or not os.path.isfile(path):
+                  continue
+              seen.add(path)
+              with open(path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              new_content = content
+              # Direct references to <pkg>.ios.IOSLauncher (leave app.id alone)
+              new_content = re.sub(
+                  r'(\$\{appPackageName\}|\$appPackageName|com\.cramdungeon\.game)\.ios\.IOSLauncher',
+                  real_main,
+                  new_content,
+              )
+              # Properties / Groovy / XML mainClass assignments
+              new_content = re.sub(r'(?m)^(app\.mainclass\s*=\s*).+$', r'\g<1>' + real_main, new_content)
+              new_content = re.sub(r'(setProperty\(\s*["\']app\.mainclass["\']\s*,\s*)[^)\r\n]+', r'\g<1>"' + real_main + '"', new_content)
+              new_content = re.sub(r'(\[\s*["\']app\.mainclass["\']\s*\]\s*=\s*)[^\r\n]+', r'\g<1>"' + real_main + '"', new_content)
+              new_content = re.sub(r'(<mainClass>)[^<]+(</mainClass>)', r'\g<1>' + real_main + r'\g<2>', new_content)
+              new_content = re.sub(r'(?m)^(\s*mainClass\s*=\s*)["\'][^"\']+["\']', r'\g<1>"' + real_main + '"', new_content)
+              if new_content != content:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(new_content)
+                  print(f"Patched mainClass in {path} -> {real_main}")
+          EOF
+
+          echo "=== Info.plist files ==="
+          find ios -name "Info.plist*" -exec sh -c 'echo "--- $1 ---"; cat "$1"' _ {} \;
+
       - name: Build unsigned IPA
         script: |
           chmod +x gradlew
@@ -23,14 +73,32 @@ workflows:
             -Probovm.iosSkipSigning=true \
             -Probovm.ipaArchs=arm64 \
             --stacktrace
-      - name: Fallback zip .app into .ipa
+
+      - name: Fallback zip .app into .ipa & verify Bundle ID
         script: |
-          if ! ls ios/build/robovm/*.ipa 1> /dev/null 2>&1; then
-            echo "No .ipa found, zipping .app manually..."
+          FOUND_IPA=$(find ios/build -name "*.ipa" | head -n 1 || true)
+          if [ -z "$FOUND_IPA" ]; then
+            APP_DIR=$(find ios/build -name "*.app" -type d | head -n 1 || true)
+            if [ -z "$APP_DIR" ]; then
+              echo "ERROR: Neither .ipa nor .app found in ios/build!"
+              find ios/build -maxdepth 4
+              exit 1
+            fi
+            echo "Found .app at $APP_DIR, zipping manually..."
             mkdir -p build_ipa/Payload
-            cp -R ios/build/robovm/*.app build_ipa/Payload/
-            cd build_ipa && zip -r ../CramDungeon-unsigned.ipa Payload
+            cp -R "$APP_DIR" build_ipa/Payload/
+            (cd build_ipa && zip -r ../CramDungeon-unsigned.ipa Payload)
+            FOUND_IPA="CramDungeon-unsigned.ipa"
           fi
+          echo "=== Final IPA: $FOUND_IPA ==="
+          mkdir -p inspect_ipa
+          unzip -q -o "$FOUND_IPA" -d inspect_ipa
+          PLIST=$(find inspect_ipa/Payload -maxdepth 2 -name "Info.plist" | head -n 1)
+          echo "=== Info.plist CFBundleIdentifier ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST"
+          echo "=== Info.plist CFBundleDisplayName ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$PLIST" || true
+
     artifacts:
-      - ios/build/robovm/*.ipa
+      - ios/build/**/*.ipa
       - CramDungeon-unsigned.ipa
