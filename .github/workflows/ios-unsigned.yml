@@ -5,7 +5,7 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-latest # 如果新版 Xcode 和 RoboVM 冲突，可改用较旧版本 macOS runner
+    runs-on: macos-13 # 如果新版 Xcode 和 RoboVM 冲突，可改用较旧版本 macOS runner
 
     steps:
       - uses: actions/checkout@v4
