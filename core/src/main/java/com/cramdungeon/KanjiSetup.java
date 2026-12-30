@@ -109,7 +109,7 @@ public final class KanjiSetup {
             protected void onSelect(int index) {
                 if (index == 0) {
                     WndKanjiProgress progress = new WndKanjiProgress(deck.name, Txt.get("kanji.suspending"));
-                    AnkiCheck.show(() -> progress);
+                    AnkiCheck.showOnce(() -> progress);
                     platform.suspendKanjiRecognition(
                             done -> progress.text(Txt.get("kanji.suspending") + "\n" + done),
                             total -> {
@@ -138,7 +138,7 @@ public final class KanjiSetup {
                 }
                 WndKanjiProgress progress = new WndKanjiProgress(Txt.get("kanji.words_add_title"),
                         Txt.get("kanji.adding"));
-                AnkiCheck.show(() -> progress);
+                AnkiCheck.showOnce(() -> progress);
                 platform.addKanjiWritingDeck(
                         done -> progress.text(Txt.get("kanji.adding") + "\n" + done + " / 2136"),
                         deck -> {

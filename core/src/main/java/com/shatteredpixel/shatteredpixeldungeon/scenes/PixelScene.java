@@ -61,6 +61,7 @@ import com.watabou.utils.Reflection;
 import com.watabou.utils.Signal;
 
 import java.util.ArrayList;
+import java.util.function.Supplier;
 
 public class PixelScene extends Scene {
 
@@ -286,7 +287,7 @@ public class PixelScene extends Scene {
 	}
 
 	//this system only preserves windows with a public zero-arg constructor
-	private static ArrayList<Class<?extends Window>> savedWindows = new ArrayList<>();
+	private static ArrayList<Supplier<Window>> savedWindows = new ArrayList<>();
 	private static Class<?extends PixelScene> savedClass = null;
 	
 	public synchronized void saveWindows(){
@@ -296,16 +297,26 @@ public class PixelScene extends Scene {
 		savedClass = getClass();
 		for (Gizmo g : members.toArray(new Gizmo[0])){
 			if (g instanceof Window){
-				savedWindows.add((Class<? extends Window>) g.getClass());
+				Supplier<Window> remake = ((Window) g).remake;
+				Class<? extends Window> w = (Class<? extends Window>) g.getClass();
+				savedWindows.add(remake != null ? remake : () -> {
+					try {
+						return Reflection.newInstanceUnhandled(w);
+					} catch (Exception e){
+						//most windows can't be made without anything to show
+						return null;
+					}
+				});
 			}
 		}
 	}
 	
 	public synchronized void restoreWindows(){
 		if (getClass().equals(savedClass)){
-			for (Class<?extends Window> w : savedWindows){
+			for (Supplier<Window> w : savedWindows){
 				try{
-					add(Reflection.newInstanceUnhandled(w));
+					Window wnd = w.get();
+					if (wnd != null) add(wnd);
 				} catch (Exception e){
 					//just eat the exception
 				}

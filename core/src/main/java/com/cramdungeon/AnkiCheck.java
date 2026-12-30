@@ -240,9 +240,29 @@ public final class AnkiCheck {
         pump();
     }
 
-    /** Windows are built and shown on the render thread; checks can come from the actor thread. */
+    /**
+     * Windows are built and shown on the render thread; checks can come from the actor thread. The game
+     * makes its scene anew whenever Android brings it back, e.g. after a sync: the window is built again then.
+     */
     public static void show(Supplier<Window> factory) {
+        Supplier<Window> remake = new Supplier<Window>() {
+            @Override
+            public Window get() {
+                Window wnd = factory.get();
+                wnd.remake = this;
+                return wnd;
+            }
+        };
+        showOnce(remake);
+    }
+
+    /** For a window that something else holds on to: it is gone when the scene is made anew. */
+    static void showOnce(Supplier<Window> factory) {
         Game.runOnRenderThread(() -> {
+            if (Game.switchingScene()) {
+                showOnce(factory); // this scene won't be there for long
+                return;
+            }
             Window wnd = factory.get();
             if (Game.scene() instanceof GameScene) {
                 GameScene.show(wnd);

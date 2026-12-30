@@ -38,6 +38,8 @@ import com.watabou.utils.Point;
 import com.watabou.utils.RectF;
 import com.watabou.utils.Signal;
 
+import java.util.function.Supplier;
+
 public class Window extends Group implements Signal.Listener<KeyEvent> {
 
 	protected int width;
@@ -49,6 +51,9 @@ public class Window extends Group implements Signal.Listener<KeyEvent> {
 	protected PointerArea blocker;
 	protected ShadowBox shadow;
 	protected NinePatch chrome;
+
+	//Cram Dungeon: makes this window again if the scene is reset, for those that need more than their class for that
+	public Supplier<Window> remake;
 
 	public static final int WHITE = 0xFFFFFF;
 	public static final int TITLE_COLOR = 0xFFFF44;
