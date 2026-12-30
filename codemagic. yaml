@@ -1,0 +1,36 @@
+workflows:
+  ios-unsigned:
+    name: Build Unsigned iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      java: 17
+      xcode: latest
+    cache:
+      cache_paths:
+        - $HOME/.gradle/caches
+    scripts:
+      - name: Check Bundle ID (protect TestFlight save)
+        script: |
+          echo "=== robovm.properties ==="
+          cat ios/robovm.properties || true
+          echo "=== Info.plist.xml ==="
+          grep -n -A1 -E "CFBundleIdentifier|CFBundleDisplayName|CFBundleName" ios/Info.plist.xml || true
+      - name: Build unsigned IPA
+        script: |
+          chmod +x gradlew
+          ./gradlew :ios:createIPA \
+            -Probovm.iosSkipSigning=true \
+            -Probovm.ipaArchs=arm64 \
+            --stacktrace
+      - name: Fallback zip .app into .ipa
+        script: |
+          if ! ls ios/build/robovm/*.ipa 1> /dev/null 2>&1; then
+            echo "No .ipa found, zipping .app manually..."
+            mkdir -p build_ipa/Payload
+            cp -R ios/build/robovm/*.app build_ipa/Payload/
+            cd build_ipa && zip -r ../CramDungeon-unsigned.ipa Payload
+          fi
+    artifacts:
+      - ios/build/robovm/*.ipa
+      - CramDungeon-unsigned.ipa
