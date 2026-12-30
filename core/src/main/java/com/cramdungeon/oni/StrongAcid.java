@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Ooze;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Image;
 import com.watabou.utils.Bundle;
 
@@ -34,6 +35,10 @@ public class StrongAcid extends Ooze {
         if (target.isAlive()) {
             target.damage(BallCurse.round(perTurn()), this);
             turns--;
+            if (!target.isAlive() && target == Dungeon.hero) {
+                Dungeon.fail(this);
+                GLog.n(Messages.get(this, "ondeath"));
+            }
         }
         spend(TICK);
         if (turns <= 0 || !target.isAlive() || Dungeon.level.water[target.pos] && !target.flying) {
@@ -70,7 +75,8 @@ public class StrongAcid extends Ooze {
 
     @Override
     public String desc() {
-        return Messages.get(this, "desc", turns);
+        //on her it reads like any other ooze
+        return target == Dungeon.hero ? Messages.get(Ooze.class, "desc", turns) : Messages.get(this, "desc", turns);
     }
 
     private static final String TURNS = "turns";
