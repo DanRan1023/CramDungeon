@@ -377,8 +377,17 @@ def main():
         later()
         press("no-cards-left", spots, computer, seconds=10, act=search)
         # the game drew everything anew when it came back: the question what to do now has to be there still
-        # an emulator's screen can hang for some seconds after AnkiDroid closed, and shows an old picture then
-        if not any(question_open("no-cards-question") or time.sleep(3) for _ in range(8)):
+        seen = question_open("no-cards-question")
+        if not seen:
+            # the emulator of Android 11 sometimes stops drawing what lies on top of the game ("dequeueBuffer failed"
+            # in the log), so StillPicture stays there. It draws again after the game was away for a moment
+            print("no-cards-left: looking again after leaving the game", flush=True)
+            shell("input keyevent 3")
+            time.sleep(4)
+            shell(f"am start -W -n {game}/com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher")
+            time.sleep(8)
+            seen = question_open("no-cards-question")
+        if not seen:
             print("no-cards-left: WRONG, the question what to do now is gone", flush=True)
             failures.append("no-cards-question")
         shell("input keyevent 4")  # closes it

@@ -47,6 +47,8 @@ final class StillPicture {
                     return;
                 }
                 remove();
+                // the game leaves its shadows half transparent, and would shine through there
+                picture.setHasAlpha(false);
                 shown = new ImageView(activity);
                 shown.setScaleType(ImageView.ScaleType.FIT_XY);
                 shown.setImageBitmap(picture);
