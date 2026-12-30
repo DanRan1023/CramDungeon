@@ -1,0 +1,45 @@
+
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest # 如果新版 Xcode 和 RoboVM 冲突，可改用较旧版本 macOS runner
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17' # 如果项目 gradle 要求不同版本，按 build.gradle 实际要求调整
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build unsigned IPA
+        run: |
+          ./gradlew :ios:createIPA \
+            -Probovm.iosSkipSigning=true \
+            -Probovm.ipaArchs=arm64 \
+            --stacktrace
+
+      # 兜底：如果 createIPA 在打包阶段仍因签名参数报错，但 .app 已生成，可以直接手动打包
+      - name: Ensure IPA exists
+        run: |
+          if [ ! -f ios/build/robovm/*.ipa ]; then
+            mkdir -p build_ipa/Payload
+            cp -R ios/build/robovm/*.app build_ipa/Payload/
+            cd build_ipa && zip -r ../CramDungeon-unsigned.ipa Payload
+          fi
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CramDungeon-iOS-unsigned
+          path: |
+            ios/build/robovm/*.ipa
+            CramDungeon-unsigned.ipa
