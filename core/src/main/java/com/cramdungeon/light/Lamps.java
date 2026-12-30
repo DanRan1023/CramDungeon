@@ -118,7 +118,7 @@ final class Lamps {
     }
 
     void draw() {
-        time = (time + Game.elapsed) % 6283;
+        if (!DungeonLight.timeStands()) time = (time + Game.elapsed) % 6283;
         for (Lamp lamp : lamps) {
             if (lamp.place(Camera.main)) lamp.draw();
         }

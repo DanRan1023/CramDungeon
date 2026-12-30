@@ -30,6 +30,7 @@ import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NoosaScript;
 import com.watabou.noosa.Visual;
+import com.watabou.noosa.particles.Emitter;
 import com.watabou.utils.GameSettings;
 import com.watabou.utils.RectF;
 
@@ -478,7 +479,7 @@ public final class DungeonLight {
         followChanges();
         followSight();
 
-        time += Game.elapsed;
+        if (!timeStands()) time += Game.elapsed;
         if (work == null && strength < 1) strength = Math.min(1, strength + Game.elapsed * 1.2f);
         flickerA = (.9f + .1f * wobble(time * 1.7f)) * strength;
         //crystals don't flicker, they breathe
@@ -1216,6 +1217,14 @@ public final class DungeonLight {
     /** Whether the level that is played now has this light. */
     public static boolean isOn() {
         return current != null && current.ready;
+    }
+
+    /**
+     * Whether time stands still around the hero, in a time bubble or with the hourglass. Then nothing moves by itself,
+     * only what the hero touches. A new scene gets a moment first, like the game's own particles.
+     */
+    static boolean timeStands() {
+        return Emitter.freezeEmitters && Game.timeTotal > 1;
     }
 
     /** False once the phone turned out to be too slow for it. */
