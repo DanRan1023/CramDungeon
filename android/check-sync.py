@@ -259,6 +259,16 @@ def search(spots):
     shell("input swipe 152 1534 152 1534 1000")
 
 
+def question_open(name):
+    """Whether a window with a title is open: nothing else in the middle of the screen has so much of its yellow."""
+    image = picture(name)
+    w, h = image.size
+    middle = image.crop((w // 10, h // 5, w * 9 // 10, h * 3 // 5)).tobytes()
+    yellow = sum(r > 240 and g > 240 and 48 < b < 92 for r, g, b in zip(middle[::3], middle[1::3], middle[2::3]))
+    print(f"{name}: {yellow} yellow pixels", flush=True)
+    return yellow > 150
+
+
 def press(name, spots, computer, synced=True, seconds=8, closed=False, act=press_button):
     """Something new on both sides, one press; checks what arrived where."""
     global number
@@ -366,8 +376,15 @@ def main():
         press("too-soon", spots, computer, synced=False, seconds=5)
         later()
         press("no-cards-left", spots, computer, seconds=10, act=search)
-        shell("input keyevent 4")  # closes the question what to do now
+        # the game drew everything anew when it came back: the question what to do now has to be there still
+        if not question_open("no-cards-question"):
+            print("no-cards-left: WRONG, the question what to do now is gone", flush=True)
+            failures.append("no-cards-question")
+        shell("input keyevent 4")  # closes it
         time.sleep(1)
+        if question_open("no-cards-closed"):
+            print("no-cards-left: WRONG, the question doesn't close", flush=True)
+            failures.append("no-cards-closed")
         later()
         shell("svc wifi disable; svc data disable")
         time.sleep(4)
