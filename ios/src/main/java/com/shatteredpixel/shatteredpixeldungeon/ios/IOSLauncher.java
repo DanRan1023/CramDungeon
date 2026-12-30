@@ -53,6 +53,37 @@ public class IOSLauncher extends IOSApplication.Delegate {
 
 		//ensures the app actually crashes if there's an error in the mobiVM runtime
 		NSException.registerDefaultJavaUncaughtExceptionHandler();
+		
+final Thread.UncaughtExceptionHandler prevHandler = Thread.getDefaultUncaughtExceptionHandler();
+Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+    @Override
+    public void uncaughtException(Thread t, Throwable e) {
+        try {
+            File docs = new File(System.getenv("HOME"), "Documents");
+            docs.mkdirs();
+            File logFile = new File(docs, "crash.txt");
+            java.io.StringWriter sw = new java.io.StringWriter();
+            java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+            pw.print("=== CRASH ");
+            pw.print(new java.util.Date().toString());
+            pw.print(" | thread=");
+            pw.print(t.getName());
+            pw.println(" ===");
+            e.printStackTrace(pw);
+            pw.println();
+            pw.flush();
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(logFile, true);
+            fos.write(sw.toString().getBytes("UTF-8"));
+            fos.flush();
+            fos.close();
+        } catch (Throwable ignored) {
+        }
+        if (prevHandler != null) {
+            prevHandler.uncaughtException(t, e);
+        }
+    }
+});
+
 
 		try {
 			Game.version = NSBundle.getMainBundle().getInfoDictionaryObject("CFBundleVersionString").description();
