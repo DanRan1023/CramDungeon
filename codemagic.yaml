@@ -12,12 +12,6 @@ workflows:
     scripts:
       - name: Inspect iOS files & fix RoboVM mainClass
         script: |
-          echo "=== iOS directory layout ==="
-          find ios -maxdepth 6 -not -path '*/build/*' | sort
-
-          echo "=== ios/build.gradle ==="
-          cat ios/build.gradle
-
           LAUNCHER=$(find ios -name "IOSLauncher.java" | head -n 1)
           if [ -z "$LAUNCHER" ]; then
             echo "ERROR: IOSLauncher.java not found!"
@@ -45,13 +39,11 @@ workflows:
               with open(path, "r", encoding="utf-8") as f:
                   content = f.read()
               new_content = content
-              # Direct references to <pkg>.ios.IOSLauncher (leave app.id alone)
               new_content = re.sub(
                   r'(\$\{appPackageName\}|\$appPackageName|com\.cramdungeon\.game)\.ios\.IOSLauncher',
                   real_main,
                   new_content,
               )
-              # Properties / Groovy / XML mainClass assignments
               new_content = re.sub(r'(?m)^(app\.mainclass\s*=\s*).+$', r'\g<1>' + real_main, new_content)
               new_content = re.sub(r'(setProperty\(\s*["\']app\.mainclass["\']\s*,\s*)[^)\r\n]+', r'\g<1>"' + real_main + '"', new_content)
               new_content = re.sub(r'(\[\s*["\']app\.mainclass["\']\s*\]\s*=\s*)[^\r\n]+', r'\g<1>"' + real_main + '"', new_content)
@@ -63,9 +55,129 @@ workflows:
                   print(f"Patched mainClass in {path} -> {real_main}")
           EOF
 
-          echo "=== Info.plist files ==="
-          find ios -name "Info.plist*" -exec sh -c 'echo "--- $1 ---"; cat "$1"' _ {} \;
-          
+      - name: Fix RoboVM phantom classes (java.util.function & StringConcatFactory)
+        script: |
+          python3 - <<'EOF'
+          import os, re
+
+          fn_dir = "core/src/main/java/com/cramdungeon/fn"
+          os.makedirs(fn_dir, exist_ok=True)
+
+          files = {
+              "Supplier.java": """package com.cramdungeon.fn;
+
+          @FunctionalInterface
+          public interface Supplier<T> {
+              T get();
+          }
+          """,
+              "LongSupplier.java": """package com.cramdungeon.fn;
+
+          @FunctionalInterface
+          public interface LongSupplier {
+              long getAsLong();
+          }
+          """,
+              "Consumer.java": """package com.cramdungeon.fn;
+
+          @FunctionalInterface
+          public interface Consumer<T> {
+              void accept(T t);
+              default Consumer<T> andThen(final Consumer<? super T> after) {
+                  final Consumer<T> self = this;
+                  return new Consumer<T>() {
+                      @Override
+                      public void accept(T t) {
+                          self.accept(t);
+                          after.accept(t);
+                      }
+                  };
+              }
+          }
+          """,
+              "IntPredicate.java": """package com.cramdungeon.fn;
+
+          @FunctionalInterface
+          public interface IntPredicate {
+              boolean test(int value);
+              default IntPredicate and(final IntPredicate other) {
+                  final IntPredicate self = this;
+                  return new IntPredicate() {
+                      @Override
+                      public boolean test(int value) {
+                          return self.test(value) && other.test(value);
+                      }
+                  };
+              }
+              default IntPredicate negate() {
+                  final IntPredicate self = this;
+                  return new IntPredicate() {
+                      @Override
+                      public boolean test(int value) {
+                          return !self.test(value);
+                      }
+                  };
+              }
+              default IntPredicate or(final IntPredicate other) {
+                  final IntPredicate self = this;
+                  return new IntPredicate() {
+                      @Override
+                      public boolean test(int value) {
+                          return self.test(value) || other.test(value);
+                      }
+                  };
+              }
+          }
+          """,
+          }
+
+          for name, code in files.items():
+              with open(os.path.join(fn_dir, name), "w", encoding="utf-8") as f:
+                  f.write(code)
+          print("Created com.cramdungeon.fn shims")
+
+          roots = [
+              "core/src/main/java",
+              "SPD-classes/src/main/java",
+              "services/src/main/java",
+              "ios/src/main/java",
+          ]
+          pattern = re.compile(r'\bjava\.util\.function\.(Supplier|LongSupplier|Consumer|IntPredicate)\b')
+          for root in roots:
+              if not os.path.isdir(root):
+                  continue
+              for dirpath, _, filenames in os.walk(root):
+                  for fn in filenames:
+                      if not fn.endswith(".java"):
+                          continue
+                      path = os.path.join(dirpath, fn)
+                      with open(path, "r", encoding="utf-8") as f:
+                          content = f.read()
+                      if "java.util.function." in content:
+                          new_content = pattern.sub(r"com.cramdungeon.fn.\1", content)
+                          if new_content != content:
+                              with open(path, "w", encoding="utf-8") as f:
+                                  f.write(new_content)
+                              print(f"Patched java.util.function in {path}")
+                          if "java.util.function." in new_content:
+                              print(f"WARNING: remaining java.util.function in {path}")
+
+          with open("build.gradle", "r", encoding="utf-8") as f:
+              bg = f.read()
+          if "-XDstringConcat=inline" not in bg:
+              bg += """
+
+          subprojects {
+              tasks.withType(JavaCompile).configureEach {
+                  options.compilerArgs.add('-XDstringConcat=inline')
+              }
+          }
+          """
+              with open("build.gradle", "w", encoding="utf-8") as f:
+                  f.write(bg)
+              print("Added -XDstringConcat=inline to build.gradle")
+          EOF
+
       - name: Build unsigned IPA
         script: |
           echo "=== Xcode diagnostics ==="
