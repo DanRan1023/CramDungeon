@@ -164,7 +164,10 @@ her fox tail sticks out of every one of them.
 - As a monster she keeps her health, weapon and armor, but gets one thing that the
   monster can do: walk away from hits like a crab, steal like a thief, fly like a bat...
   There are 49 of them. Some have a button for it, and what is aimed at an enemy asks a
-  card.
+  card. The first use is free every time she changes (the first 3 for zaps), and later
+  ones cost a charge.
+- The friends that some of them call also have a fox tail, so you can tell them from the
+  real monsters.
 - The same monster twice in a row costs twice as much. The tail gets tired of it, and
   falls asleep in its slot until she was something else.
 - With the Tengu's mask she gets a second tail and remembers two kinds, with the King's
